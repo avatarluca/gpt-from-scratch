@@ -9,7 +9,7 @@ My own reference book regarding the mathematical and algorithmic background of a
 - [ ] Phase 2: Rebuild GPT with PyTorch for GPU
 > Reimplement GPT using PyTorch (tensors, autograd, nn.Module, optimizers)
 - [ ] Phase 3: Deepen transformer details
-> Understand and implement LayerNorm, RMSNorm, Pre-Norm/Post-Norm, RoPE, SwiGLU and KV Cache
+> Understand and implement LayerNorm, RMSNorm, Pre-Norm/Post-Norm, RoPE, SwiGLU, KV Cache, and train embeddings
 - [ ] Phase 4: Training
 > Understand AdamW, learning rate scheduling, weight decay, gradient clipping and initialization
 - [ ] Phase 5: Further
