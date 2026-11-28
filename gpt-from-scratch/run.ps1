@@ -17,5 +17,5 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& java -cp $outputDir src.GPT
+& java -cp $outputDir src.Main
 exit $LASTEXITCODE
