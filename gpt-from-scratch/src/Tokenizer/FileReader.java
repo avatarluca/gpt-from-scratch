@@ -1,4 +1,4 @@
-package src.Tokenizer;
+package src.tokenizer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

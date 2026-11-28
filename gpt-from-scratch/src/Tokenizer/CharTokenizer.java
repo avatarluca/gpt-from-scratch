@@ -1,4 +1,4 @@
-package src.Tokenizer;
+package src.tokenizer;
 
 import java.io.NotActiveException;
 import java.util.ArrayList;

@@ -1,6 +1,8 @@
 package src.math;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 public class Tensor {
     private final double[] data;
@@ -25,20 +27,18 @@ public class Tensor {
     }
 
 
+    // factory methods
     public static Tensor zeros(final int... shape) {
         return new Tensor(shape);
     }
-
     public static Tensor ones(final int... shape) {
         Tensor tensor = new Tensor(shape);
         Arrays.fill(tensor.data, 1.0);
         return tensor;
     }
-
     public static Tensor fromArray(final double[] values) {
         return new Tensor(values, values.length);
     }
-
     public static Tensor fromArray(final double[][] values) {
         final int rows = values.length;
         final int cols = values[0].length;
@@ -56,6 +56,18 @@ public class Tensor {
         }
 
         return tensor;
+    }
+    public static Tensor fromIntegerList(final List<Integer> values) {
+        final double[] convertedValues = new double[values.size()];
+        for(int i = 0; i < values.size(); i++) convertedValues[i] = values.get(i);
+
+        return new Tensor(convertedValues, convertedValues.length);
+    }
+    public static Tensor fromDoubleList(final List<Double> values) {
+        final double[] convertedValues = new double[values.size()];
+        for(int i = 0; i < values.size(); i++) convertedValues[i] = values.get(i);
+
+        return new Tensor(convertedValues, convertedValues.length);
     }
 
     public int[] shape() {
@@ -77,6 +89,33 @@ public class Tensor {
     public double get(final int... indices) {
         return data[calculateIndex(indices)];
     }
+
+    public double[] getFirst(final int size) {
+        final double[] res = new double[size + 1];
+        for(int i = 0; i < size; i++) res[i] = data[i];
+        
+        return res;
+    }
+
+    public List<Double> getFirstAsList(final int size) {
+        final List<Double> res = new ArrayList<>();
+        for(int i = 0; i < size; i++) res.add(data[i]);
+        
+        return res;
+    }
+
+    @SuppressWarnings("unchecked") public List<Double>[] split(final double percent) {
+        final List<Double> first = new ArrayList<>();
+        final List<Double> second = new ArrayList<>();
+
+        final long size = Math.round(data.length * percent);
+
+        for(long i = 0; i < size; i++) first.add(data[(int)i]);
+        for(long i = size; i < data.length; i++) second.add(data[(int)i]);
+
+        return new List[]{first, second};
+    }
+
 
     public void set(final double value, final int... indices) {
         data[calculateIndex(indices)] = value;
