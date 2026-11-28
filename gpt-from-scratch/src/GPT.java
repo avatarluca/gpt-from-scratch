@@ -24,5 +24,4 @@ public class GPT {
         final BatchLoader loader = new BatchLoader(train);
         final Tensor[] batches = loader.getBatches();
     }
-
 }

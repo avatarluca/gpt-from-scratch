@@ -4,6 +4,19 @@ import java.util.Random;
 
 import src.math.Tensor;
 
+
+/*
+The batchloader prepares the data into x and y (which we need for loss) data blocks.
+For example we first take a random block of the training data with size 8 somewhere in the data
+    [50.0, 3.0, 57.0, 49.0, 65.0, 59.0, 50.0, 59.0]
+This is a sequence of nums. And now we can have 8 context chunks where we know:
+    50.0 => 3.0 should come next
+    50.0, 3.0 => 57.0 should come next
+    ....
+    50.0, 3.0, 57.0, 49.0, 65.0, 59.0, 50.0, 59.0 => 43.0 should come next
+So the value which should come have always an offset of 1 regarding the input value.
+We prepare this as tensors.
+*/
 public class BatchLoader {
     private final int CONTEXT_SIZE = 8; // block size
     private final int BATCH_SIZE = 4;
