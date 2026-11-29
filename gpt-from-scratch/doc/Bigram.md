@@ -1,6 +1,6 @@
 # Bigram Language Model
 
-Inorder to predict the next token this model ONLY uses info of the last token.
+Inorder to predict the next token this model ONLY uses info of the last token. Therefore a bigram is an NN without a hidden layer (recall that an NN usually learns the weights of how much a certain feature which we defined influences an output and in DL we use hiddenlayers to also learn those features i.e. there we don't define the features directly).
 
 ## Full example
 For example we have "anna annika anton berta" and our goal is to generate another name which looks similar to this. 

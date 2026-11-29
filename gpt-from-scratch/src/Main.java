@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.io.NotActiveException;
 import java.util.List;
 
+import src.bigram.BigramModel;
+import src.bigram.BigramTrainer;
 import src.data.BatchLoader;
 import src.math.Tensor;
 import src.tokenizer.CharTokenizer;
@@ -19,15 +21,33 @@ public class Main {
 
         final Tensor data = Tensor.fromIntegerList(tokenizer.encode(text));
 
-        if(TYPE == 0) bigram(data);
+        if(TYPE == 0) bigram(data, tokenizer.getVocabularySize(), 1000);
     }
 
-    private static void bigram(final Tensor data) {
+    private static void bigram(final Tensor data, final int vocabSize, final int epochs) {
         final List<Double>[] split = data.split(0.9);
         final Tensor train = Tensor.fromDoubleList(split[0]);
         final Tensor validation = Tensor.fromDoubleList(split[1]);
 
         final BatchLoader loader = new BatchLoader(train);
-        final Tensor[] batches = loader.getBatches();
+        
+        final BigramModel model = new BigramModel(vocabSize);
+        final BigramTrainer trainer = new BigramTrainer(model, 0.01);
+
+        for(int epoch = 0; epoch < epochs; epoch++) {
+            final Tensor[] batch = loader.getBatches();
+
+            final double trainLoss = trainer.trainBatch(batch[0], batch[1]);
+
+            if(epoch % 100 == 0) {
+                final double validationLoss = trainer.evaluateLoss(validation);
+
+                System.out.println(
+                    "Epoch " + epoch
+                    + ", Train Loss: " + trainLoss
+                    + ", Validation Loss: " + validationLoss
+                );
+            }
+        }
     }
 }

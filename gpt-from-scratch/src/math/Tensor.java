@@ -103,6 +103,16 @@ public class Tensor {
         
         return res;
     }
+    public Tensor getRow(final int rowIndex) {
+        if(rank() != 2) throw new IllegalStateException("Tensor must be 2 dimensional");
+        
+        final int cols = shape[1];
+        final Tensor row = new Tensor(new int[]{cols});
+
+        for(int j = 0; j < cols; j++) row.set(this.get(rowIndex, j), j);
+
+        return row;
+    }
 
     @SuppressWarnings("unchecked") public List<Double>[] split(final double percent) {
         final List<Double> first = new ArrayList<>();

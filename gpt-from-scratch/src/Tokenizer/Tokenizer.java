@@ -31,6 +31,10 @@ public abstract class Tokenizer {
         return output;
     }
 
+    public int getVocabularySize() {
+        return vocabulary.size();
+    }
+
     public static class Vocabulary {
         private Set<String> stream = new HashSet<>();
         private List<Token> tokens;
@@ -65,6 +69,10 @@ public abstract class Tokenizer {
             for(String lexem : stream) tokens.add(new Token(id++, lexem));
             
             this.tokens = tokens;
+        }
+
+        public int size() {
+            return tokens.size();
         }
     }
     
