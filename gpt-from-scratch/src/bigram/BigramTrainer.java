@@ -47,7 +47,7 @@ public class BigramTrainer {
         return totalLoss / numberOfExamples;
     }
 
-    public double evaluateLoss(final Tensor data) {
+    public double evaluateLoss(final Tensor data) { 
         double totalLoss = 0.0;
         int numberOfExamples = 0;
 

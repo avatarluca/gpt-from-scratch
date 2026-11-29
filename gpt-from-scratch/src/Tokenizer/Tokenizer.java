@@ -3,6 +3,7 @@ package src.tokenizer;
 import java.io.NotActiveException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -36,7 +37,7 @@ public abstract class Tokenizer {
     }
 
     public static class Vocabulary {
-        private Set<String> stream = new HashSet<>();
+        private Set<String> stream = new LinkedHashSet<>(); // we use linked hash set so in different trainings the encoding is still the same (else Hashset is non deterministic i.e. we get random id for same elements)
         private List<Token> tokens;
 
         public void add(final String lexem) {

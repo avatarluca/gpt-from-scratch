@@ -12,19 +12,21 @@ import src.tokenizer.CharTokenizer;
 import src.tokenizer.FileReader;
 import src.tokenizer.Tokenizer;
 
+
 public class Main {
     private static final int TYPE = 0; // type = 0 for bigram, 1 for transformer
-
+    private static Tokenizer TOKENIZER;
     public static void main(final String... args) throws NotActiveException, IOException {
-        final String text = FileReader.readText("data/input_test.txt");
-        final Tokenizer tokenizer = new CharTokenizer(text);
+        final String text = FileReader.readText("data/input_binary_alphabet.txt");
+        TOKENIZER = new CharTokenizer(text);
 
-        final Tensor data = Tensor.fromIntegerList(tokenizer.encode(text));
+        final Tensor data = Tensor.fromIntegerList(TOKENIZER.encode(text));
 
-        if(TYPE == 0) bigram(data, tokenizer.getVocabularySize(), 1000);
+        if(TYPE == 0) bigram(data, 1000);
     }
 
-    private static void bigram(final Tensor data, final int vocabSize, final int epochs) {
+    private static void bigram(final Tensor data, final int epochs) throws NotActiveException {
+        final int vocabSize = TOKENIZER.getVocabularySize();
         final List<Double>[] split = data.split(0.9);
         final Tensor train = Tensor.fromDoubleList(split[0]);
         final Tensor validation = Tensor.fromDoubleList(split[1]);
@@ -49,5 +51,13 @@ public class Main {
                 );
             }
         }
+
+        final int startToken = (int) train.get(0);
+        final List<Integer> generatedTokens = model.generate(startToken, 500);
+
+        final String generatedText = TOKENIZER.decode(generatedTokens);
+
+        System.out.println("\nGenerated text:");
+        System.out.println(generatedText);
     }
 }
