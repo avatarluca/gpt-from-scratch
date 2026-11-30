@@ -1,4 +1,4 @@
-package src.bigram;
+package src.model.bigram;
 
 import java.util.ArrayList;
 import java.util.List;

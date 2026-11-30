@@ -1,4 +1,4 @@
-package src.bigram;
+package src.model.bigram;
 
 import src.math.Tensor;
 

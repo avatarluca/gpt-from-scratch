@@ -4,10 +4,10 @@ import java.io.IOException;
 import java.io.NotActiveException;
 import java.util.List;
 
-import src.bigram.BigramModel;
-import src.bigram.BigramTrainer;
 import src.data.BatchLoader;
 import src.math.Tensor;
+import src.model.bigram.BigramModel;
+import src.model.bigram.BigramTrainer;
 import src.tokenizer.CharTokenizer;
 import src.tokenizer.FileReader;
 import src.tokenizer.Tokenizer;
