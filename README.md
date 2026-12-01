@@ -14,3 +14,5 @@ My own reference book regarding the mathematical and algorithmic background of a
 > Understand AdamW, learning rate scheduling, weight decay, gradient clipping and initialization
 - [ ] Phase 5: Further
 > Modern approaches especially creation of a CPU in an LLM ([Paper](https://arxiv.org/pdf/2611.26450)) and extend Phase 1 and 2
+> Extend embedding with contrastive learning
+> Extend Phase 1 with a BERT (masked language modeling) strat
