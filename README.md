@@ -5,7 +5,7 @@ My own reference book regarding the mathematical and algorithmic background of a
 ## TODO
 
 - [ ] Phase 1: GPT from scratch for CPU
-> Implement a working GPT from scratch (tokenization, embeddings, attention, Transformer blocks, backpropagation, training and generation)
+> Implement a working GPT from scratch (tokenization, embeddings, attention, Transformer blocks, backpropagation, training and generation, Viterbi in WFST)
 - [ ] Phase 2: Rebuild GPT with PyTorch for GPU
 > Reimplement GPT using PyTorch (tensors, autograd, nn.Module, optimizers)
 - [ ] Phase 3: Deepen transformer details
