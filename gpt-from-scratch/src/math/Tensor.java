@@ -151,6 +151,12 @@ public class Tensor {
         return result;
     }
 
+    
+    public void addInPlace(final Tensor other, final double scale) {
+        checkSameShape(other);
+        for(int i = 0; i < data.length; i++) data[i] += other.data[i] * scale;
+    }
+
     public Tensor subtract(final Tensor other) {
         checkSameShape(other);
 
@@ -281,6 +287,19 @@ public class Tensor {
         final Tensor result = new Tensor(shape);
 
         for(int i = 0; i < data.length; i++) result.data[i] = Math.max(0.0, data[i]);
+
+        return result;
+    }
+
+    public Tensor tanh() {
+
+        /*
+            tanh(x) = (e^x - e^-x) / (e^x + e^-x)
+        */
+
+        final Tensor result = new Tensor(shape);
+
+        for(int i = 0; i < data.length; i++) result.data[i] = Math.tanh(data[i]);
 
         return result;
     }

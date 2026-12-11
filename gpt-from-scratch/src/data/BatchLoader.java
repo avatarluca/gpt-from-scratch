@@ -22,6 +22,7 @@ public class BatchLoader {
     private final int BATCH_SIZE = 4;
 
     private final Tensor data;
+    private final Random random = new Random();
 
 
     public BatchLoader(final Tensor data) {
@@ -49,5 +50,37 @@ public class BatchLoader {
         }
 
         return new Tensor[]{Tensor.fromArray(x), Tensor.fromArray(y)};
+    }
+
+    /*
+    One row is a full context window and the single token that follows it.
+    x has shape (batchSize, contextSize), y has shape (batchSize,).
+    For tokens a b a b and contextSize 3, a start at index 1 gives x = b a b and y = a.
+    */
+    public Tensor[] sampleContexts(final int contextSize, final int batchSize) {
+        if (contextSize < 1 || batchSize < 1) {
+            throw new IllegalArgumentException("contextSize and batchSize must be positive");
+        }
+        if (data.size() <= contextSize) {
+            throw new IllegalArgumentException(
+                "Need at least " + (contextSize + 1) + " tokens, got " + data.size()
+            );
+        }
+
+        final double[][] inputs = new double[batchSize][contextSize];
+        final double[] targets = new double[batchSize];
+        final int startLimit = data.size() - contextSize;
+
+        for (int batch = 0; batch < batchSize; batch++) {
+            final int start = random.nextInt(startLimit);
+
+            for (int time = 0; time < contextSize; time++) {
+                inputs[batch][time] = data.get(start + time);
+            }
+
+            targets[batch] = data.get(start + contextSize);
+        }
+
+        return new Tensor[]{Tensor.fromArray(inputs), Tensor.fromArray(targets)};
     }
 }
