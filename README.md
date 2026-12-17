@@ -16,3 +16,10 @@ My own reference book regarding the mathematical and algorithmic background of a
 > Modern approaches especially creation of a CPU in an LLM ([Paper](https://arxiv.org/pdf/2611.26450)) and extend Phase 1 and 2 with things like watermarking.
 > Extend embedding with contrastive learning.
 > Extend Phase 1 with a BERT (masked language modeling) strat.
+
+## Command examples
+
+Trains with swiss german input example and stores the weights in ```out/[MODEL]-[FILE_NAME].cpkt```. Doing this twice (in a row) doesn't train the model again (it just loads it from checkpt).
+```bash
+java -cp out src.Main data/input.txt
+```
