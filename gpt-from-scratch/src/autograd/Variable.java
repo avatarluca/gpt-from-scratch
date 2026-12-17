@@ -159,6 +159,44 @@ public final class Variable {
         });
     }
 
+    public Variable sigmoid() {
+        final Tensor out = data.sigmoid();
+        if(!requiresGrad) return new Variable(out, false);
+
+        final Variable source = this;
+        return new Variable(out, true, List.of(source), upstream -> {
+            // d/dx sigmoid(x) = sigmoid(x) * (1 - sigmoid(x))
+            final Tensor gradient = Tensor.zeros(source.data.shape());
+            for(int i = 0; i < upstream.size(); i++) {
+                final double activated = out.getFlat(i);
+                gradient.setFlat(i, activated * (1.0 - activated) * upstream.getFlat(i));
+            }
+            source.accumulate(gradient);
+        });
+    }
+
+    public Variable multiply(final Variable other) {
+        if(!Arrays.equals(data.shape(), other.data.shape())) {
+            throw new IllegalArgumentException(
+                "Cannot multiply shapes "
+                + Arrays.toString(data.shape())
+                + " and "
+                + Arrays.toString(other.data.shape())
+            );
+        }
+
+        final Tensor out = data.multiply(other.data);
+        final boolean track = requiresGrad || other.requiresGrad;
+        if(!track) return new Variable(out, false);
+
+        final Variable left = this;
+        final Variable right = other;
+        return new Variable(out, true, List.of(left, right), upstream -> {
+            if(left.requiresGrad) left.accumulate(right.data.multiply(upstream));
+            if(right.requiresGrad) right.accumulate(left.data.multiply(upstream));
+        });
+    }
+
     public Variable reshape(final int... newShape) {
         final Tensor out = data.reshape(newShape);
         if (!requiresGrad) return new Variable(out, false);

@@ -309,6 +309,20 @@ public class Tensor {
         return result;
     }
 
+    public Tensor sigmoid() {
+        final Tensor result = new Tensor(shape);
+
+        for(int i = 0; i < data.length; i++) {
+            final double value = data[i];
+            // The two branches keep exp from overflowing when the logit is large.
+            result.data[i] = value >= 0.0
+                ? 1.0 / (1.0 + Math.exp(-value))
+                : Math.exp(value) / (1.0 + Math.exp(value));
+        }
+
+        return result;
+    }
+
     public Tensor softmax() {
         if(rank() != 1) {
             throw new IllegalArgumentException(
