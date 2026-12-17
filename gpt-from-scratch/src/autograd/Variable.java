@@ -52,6 +52,14 @@ public final class Variable {
         return new Variable(Tensor.zeros(shape), true);
     }
 
+    /*
+    A tensor with no gradient. The initial RNN state is one of these:
+    it is an input, not a parameter.
+    */
+    public static Variable constant(final Tensor data) {
+        return new Variable(data, false);
+    }
+
     public static Variable randn(final double standardDeviation, final Random random, final int... shape) {
         if(standardDeviation < 0.0) throw new IllegalArgumentException("Standard deviation must be non-negative");
         if(random == null) throw new IllegalArgumentException("random must not be null");
@@ -170,6 +178,16 @@ public final class Variable {
         final Variable source = this;
         return new Variable(out, true, List.of(source), upstream -> {
             source.accumulate(Tensor.ones(shape).multiply(upstream.get(0)));
+        });
+    }
+
+    public Variable multiply(final double scalar) {
+        final Tensor out = data.multiply(scalar);
+        if(!requiresGrad) return new Variable(out, false);
+
+        final Variable source = this;
+        return new Variable(out, true, List.of(source), upstream -> {
+            source.accumulate(upstream.multiply(scalar));
         });
     }
 
@@ -353,7 +371,7 @@ public final class Variable {
     private static int tokenAt(final Tensor indices, final int position, final int vocabulary) {
         final int token = (int) indices.getFlat(position);
         if(token < 0 || token >= vocabulary) {
-            zthrow new IllegalArgumentException("Index " + token + " is outside the vocabulary");
+            throw new IllegalArgumentException("Index " + token + " is outside the vocabulary");
         }
         return token;
     }
@@ -369,6 +387,7 @@ public final class Variable {
 
         seen.add(root);
         stack.push(new TapeFrame(root));
+
 
         while(!stack.isEmpty()) {
             final TapeFrame frame = stack.peek();

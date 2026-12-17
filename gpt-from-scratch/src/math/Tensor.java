@@ -157,6 +157,11 @@ public class Tensor {
         for(int i = 0; i < data.length; i++) data[i] += other.data[i] * scale;
     }
 
+    public void copyFrom(final Tensor source) {
+        checkSameShape(source);
+        System.arraycopy(source.data, 0, data, 0, data.length);
+    }
+
     public Tensor subtract(final Tensor other) {
         checkSameShape(other);
 

@@ -36,6 +36,10 @@ public final class Embedding extends Module {
         return embeddingSize;
     }
 
+    public Variable weight() {
+        return weight;
+    }
+
     @Override public List<Variable> parameters() {
         return List.of(weight);
     }

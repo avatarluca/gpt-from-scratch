@@ -17,5 +17,5 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-& java -cp $outputDir src.Main
+& java -cp $outputDir src.Main @args
 exit $LASTEXITCODE

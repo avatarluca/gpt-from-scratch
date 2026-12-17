@@ -39,6 +39,14 @@ public final class Linear extends Module {
         return features.matmul(weight).add(bias);
     }
 
+    public Variable weight() { // not needed in MLP
+        return weight;
+    }
+
+    public Variable bias() { // not needed in MLP
+        return bias;
+    }
+
     @Override public List<Variable> parameters() {
         return List.of(weight, bias);
     }

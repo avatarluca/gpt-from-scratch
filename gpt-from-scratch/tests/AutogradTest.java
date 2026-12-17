@@ -1,5 +1,8 @@
 package tests;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -10,10 +13,12 @@ import src.data.BatchLoader;
 import src.math.Tensor;
 import src.model.mlp.MLPModel;
 import src.model.mlp.MLPTrainer;
+import src.model.rnn.RNNModel;
+import src.model.rnn.RNNTrainer;
 import src.nn.SGD;
 
 public class AutogradTest {
-    public static void main(final String[] args) {
+    public static void main(final String[] args) throws IOException {
         testMatmul();
         testRelu();
         testTanh();
@@ -31,6 +36,12 @@ public class AutogradTest {
         testContextBatches();
         testMlpFiniteDifference();
         testMlpOverfit();
+        testMultiply();
+        testConstantAdd();
+        testSequences();
+        testRnnFiniteDifference();
+        testRnnOverfit();
+        testCheckpointRoundTrip();
 
         System.out.println("All autograd tests passed!");
     }
@@ -274,6 +285,134 @@ public class AutogradTest {
 
         final double after = model.loss(contexts, labels).data().get(0);
         check(after < 0.05, "loss did not fall far enough: " + before + " -> " + after);
+    }
+
+    static void testMultiply() {
+        final Variable x = Variable.parameter(Tensor.fromArray(new double[]{2, -3}));
+        x.multiply(4).sum().backward();
+        close(x.grad(), Tensor.fromArray(new double[]{4, 4}), 1e-12, "scalar multiply grad");
+    }
+
+    static void testConstantAdd() {
+        final Variable x = Variable.parameter(Tensor.fromArray(new double[]{2}));
+        final Variable added = x.add(Variable.constant(Tensor.fromArray(new double[]{5})));
+        close(added.data().get(0), 7, 1e-12, "constant add");
+        added.backward();
+        close(x.grad().get(0), 1, 1e-12, "constant add grad");
+    }
+
+    static void testSequences() {
+        final Tensor data = Tensor.fromArray(new double[]{0, 1, 0, 1, 0, 1, 0, 1, 0});
+        final Tensor[] batch = new BatchLoader(data).sampleSequences(4, 3);
+
+        check(batch[0].dimension(0) == 3 && batch[0].dimension(1) == 4, "sequence shape");
+        check(batch[1].dimension(0) == 3 && batch[1].dimension(1) == 4, "target shape");
+
+        for(int row = 0; row < 3; row++) {
+            for(int time = 0; time < 4; time++) {
+                final int input = (int) batch[0].get(row, time);
+                final int target = (int) batch[1].get(row, time);
+                if(time > 0) check((int) batch[0].get(row, time) == 1 - (int) batch[0].get(row, time - 1), "sequence is contiguous");
+                check(target == 1 - input, "target is the next token");
+            }
+        }
+    }
+
+    static void testRnnFiniteDifference() {
+        final RNNModel model = new RNNModel(2, 2, 2, new Random(1));
+        final Tensor inputs = Tensor.fromArray(new double[][]{
+            {0, 1, 0},
+            {1, 0, 1}
+        });
+        final Tensor targets = Tensor.fromArray(new double[][]{
+            {1, 0, 1},
+            {0, 1, 0}
+        });
+
+        final List<Variable> parameters = model.parameters();
+        check(parameters.size() == 7, "expected seven rnn parameter tensors");
+        model.loss(inputs, targets).backward();
+
+        final List<double[]> expected = new ArrayList<>();
+        for(final Variable parameter : parameters) {
+            check(parameter.grad() != null, "missing rnn gradient");
+            expected.add(flat(parameter.grad()));
+        }
+
+        for(int group = 0; group < parameters.size(); group++) {
+            final Variable parameter = parameters.get(group);
+            final double[] analytic = expected.get(group);
+            final double epsilon = 1e-5;
+
+            for(int i = 0; i < parameter.data().size(); i++) {
+                final double original = parameter.data().getFlat(i);
+                parameter.data().setFlat(i, original + epsilon);
+                final double plus = model.loss(inputs, targets).data().get(0);
+                parameter.data().setFlat(i, original - epsilon);
+                final double minus = model.loss(inputs, targets).data().get(0);
+                parameter.data().setFlat(i, original);
+
+                close((plus - minus) / (2 * epsilon), analytic[i], 1e-4, "rnn grad group " + group + " index " + i);
+            }
+        }
+    }
+
+    static void testRnnOverfit() {
+        final int length = 30;
+        final int time = 5;
+        final double[] sequence = new double[length];
+        for(int i = 0; i < length; i++) sequence[i] = i % 2;
+
+        final int windows = length - time;
+        final double[][] inputs = new double[windows][time];
+        final double[][] targets = new double[windows][time];
+        for(int i = 0; i < windows; i++) {
+            for(int t = 0; t < time; t++) {
+                inputs[i][t] = sequence[i + t];
+                targets[i][t] = sequence[i + t + 1];
+            }
+        }
+
+        final Tensor batchInputs = Tensor.fromArray(inputs);
+        final Tensor batchTargets = Tensor.fromArray(targets);
+        final RNNModel model = new RNNModel(2, 4, 8, new Random(0));
+        final RNNTrainer trainer = new RNNTrainer(model, 0.2);
+        final double before = model.loss(batchInputs, batchTargets).data().get(0);
+
+        for(int step = 0; step < 200; step++) trainer.trainBatch(batchInputs, batchTargets);
+
+        final double after = model.loss(batchInputs, batchTargets).data().get(0);
+        check(after < 0.05, "rnn loss did not fall far enough: " + before + " -> " + after);
+    }
+
+    static void testCheckpointRoundTrip() throws IOException {
+        final String mlpPath = "out/test-mlp.ckpt";
+        final String rnnPath = "out/test-rnn.ckpt";
+        final MLPModel mlp = new MLPModel(2, 3, 2, 4, new Random(4));
+        mlp.save(mlpPath);
+
+        final MLPModel restored = new MLPModel(2, 3, 2, 4, new Random(5));
+        restored.load(mlpPath);
+        final List<Variable> original = mlp.parameters();
+        final List<Variable> loaded = restored.parameters();
+        check(original.size() == loaded.size(), "mlp parameter count");
+        for(int group = 0; group < original.size(); group++) {
+            close(loaded.get(group).data(), original.get(group).data(), 0, "restored mlp parameter " + group);
+        }
+
+        final RNNModel rnn = new RNNModel(2, 2, 3, new Random(6));
+        rnn.save(rnnPath);
+        final RNNModel otherHidden = new RNNModel(2, 2, 4, new Random(7));
+        boolean rejected = false;
+        try {
+            otherHidden.load(rnnPath);
+        } catch(final IllegalArgumentException exception) {
+            rejected = true;
+        }
+        check(rejected, "a checkpoint with a different hidden size must be rejected");
+
+        Files.deleteIfExists(Path.of("out", "test-mlp.ckpt"));
+        Files.deleteIfExists(Path.of("out", "test-rnn.ckpt"));
     }
 
     static void finiteDifference(final Variable parameter, final Loss loss, final double tolerance) {

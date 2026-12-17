@@ -1,10 +1,14 @@
 package src.model.mlp;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import src.autograd.Variable;
+import src.io.Checkpoint;
 import src.math.Tensor;
 import src.nn.Embedding;
 import src.nn.Linear;
@@ -63,7 +67,7 @@ public final class MLPModel extends Module {
 
 
     public Variable forward(final Tensor contexts) {
-        if(contexts.rank() != 2 || contexts.dimension(1) != contextSize) throw new IllegalArgumentException("Expected contexts with shape (batch, " + contextSize + ")");}
+        if(contexts.rank() != 2 || contexts.dimension(1) != contextSize) throw new IllegalArgumentException("Expected contexts with shape (batch, " + contextSize + ")");
 
         final int batch = contexts.dimension(0);
         final Variable embedded = embedding.forward(contexts);
@@ -104,12 +108,19 @@ public final class MLPModel extends Module {
         return generated;
     }
 
+    public void save(final String path) throws IOException {
+        Checkpoint.save(path, "mlp", config(), Checkpoint.namesOf(namedParameters()), Checkpoint.variablesOf(namedParameters()));
+    }
+
+    public void load(final String path) throws IOException {
+        final Checkpoint checkpoint = Checkpoint.load(path);
+        final List<Checkpoint.Named> parameters = namedParameters();
+        checkpoint.check("mlp", config(), Checkpoint.namesOf(parameters));
+        for(final Checkpoint.Named parameter : parameters) checkpoint.copyInto(parameter.name(), parameter.variable());
+    }
+
     @Override public List<Variable> parameters() {
-        final List<Variable> parameters = new ArrayList<>();
-        parameters.addAll(embedding.parameters());
-        parameters.addAll(hidden.parameters());
-        parameters.addAll(output.parameters());
-        return parameters;
+        return Checkpoint.variablesOf(namedParameters());
     }
 
 
@@ -124,5 +135,24 @@ public final class MLPModel extends Module {
         }
 
         return vocabularySize - 1;
+    }
+
+    private Map<String, Integer> config() {
+        final Map<String, Integer> config = new LinkedHashMap<>();
+        config.put("vocabulary", vocabularySize);
+        config.put("context", contextSize);
+        config.put("embedding", embeddingSize);
+        config.put("hidden", hidden.weight().data().dimension(1));
+        return config;
+    }
+
+    private List<Checkpoint.Named> namedParameters() {
+        final List<Checkpoint.Named> parameters = new ArrayList<>();
+        parameters.add(new Checkpoint.Named("embedding.weight", embedding.weight()));
+        parameters.add(new Checkpoint.Named("hidden.weight", hidden.weight()));
+        parameters.add(new Checkpoint.Named("hidden.bias", hidden.bias()));
+        parameters.add(new Checkpoint.Named("output.weight", output.weight()));
+        parameters.add(new Checkpoint.Named("output.bias", output.bias()));
+        return parameters;
     }
 }

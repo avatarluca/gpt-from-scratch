@@ -83,4 +83,33 @@ public class BatchLoader {
 
         return new Tensor[]{Tensor.fromArray(inputs), Tensor.fromArray(targets)};
     }
+
+    /*
+    A sequence and the same sequence shifted by one token.
+    x has shape (batchSize, length), y has shape (batchSize, length).
+    y[t] is the token after x[t] which is what RNN predicts at each step.
+    */
+    public Tensor[] sampleSequences(final int length, final int batchSize) {
+        if(length < 1 || batchSize < 1) throw new IllegalArgumentException("length and batchSize must be positive");
+        if(data.size() <= length) {
+            throw new IllegalArgumentException(
+                "Need at least " + (length + 1) + " tokens, got " + data.size()
+            );
+        }
+
+        final double[][] inputs = new double[batchSize][length];
+        final double[][] targets = new double[batchSize][length];
+        final int startLimit = data.size() - length;
+
+        for(int batch = 0; batch < batchSize; batch++) {
+            final int start = random.nextInt(startLimit);
+
+            for(int time = 0; time < length; time++) {
+                inputs[batch][time] = data.get(start + time);
+                targets[batch][time] = data.get(start + time + 1);
+            }
+        }
+
+        return new Tensor[]{Tensor.fromArray(inputs), Tensor.fromArray(targets)};
+    }
 }
