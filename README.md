@@ -2,6 +2,14 @@
 
 My own self written reference book regarding the mathematical and algorithmic background of an LLM and certain NLP/DL concepts.
 
+## Command examples
+
+### Phase 1
+Trains with swiss german input example and stores the weights in ```out/[MODEL]-[FILE_NAME].cpkt```. Doing this twice (in a row) doesn't train the model again (it just loads it from checkpt).
+```bash
+java -cp out src.Main data/input.txt
+```
+
 ## TODO
 
 - [x] Phase 1: GPT from scratch for CPU
@@ -16,10 +24,3 @@ My own self written reference book regarding the mathematical and algorithmic ba
 > Extend embedding with contrastive learning.
 > Extend Phase 1 with a BERT (masked language modeling) strat.
 
-## Command examples
-
-### Phase 1
-Trains with swiss german input example and stores the weights in ```out/[MODEL]-[FILE_NAME].cpkt```. Doing this twice (in a row) doesn't train the model again (it just loads it from checkpt).
-```bash
-java -cp out src.Main data/input.txt
-```
