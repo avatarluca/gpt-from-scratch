@@ -13,6 +13,9 @@ import src.model.mlp.MLPModel;
 import src.model.mlp.MLPTrainer;
 import src.model.rnn.RNNModel;
 import src.model.rnn.RNNTrainer;
+import src.model.wfst.Arc;
+import src.model.wfst.WFSTModel;
+import src.model.wfst.WFSTTrainer;
 import src.tokenizer.CharTokenizer;
 import src.tokenizer.FileReader;
 import src.tokenizer.Tokenizer;
@@ -22,7 +25,8 @@ public class Main {
     private static final int BIGRAM = 0;
     private static final int MLP = 1;
     private static final int RNN = 2;
-    private static final int TYPE = RNN;
+    private static final int WFST = 3;
+    private static final int TYPE = WFST;
 
     private static final String DEFAULT_DATA = "data/input_binary_alphabet.txt";
     private static Tokenizer TOKENIZER;
@@ -39,6 +43,7 @@ public class Main {
         if(TYPE == BIGRAM) bigram(data, 1000);
         else if(TYPE == MLP) mlp(data, 500, dataPath);
         else if(TYPE == RNN) rnn(data, 400, dataPath);
+        else if(TYPE == WFST) wfst(data);
         else throw new IllegalArgumentException("Unknown TYPE " + TYPE);
     }
 
@@ -177,6 +182,30 @@ public class Main {
         System.out.println(TOKENIZER.decode(generatedTokens));
     }
 
+    private static void wfst(final Tensor data) throws NotActiveException {
+        final int vocabularySize = TOKENIZER.getVocabularySize();
+        final List<Double>[] split = data.split(0.9);
+        final Tensor train = Tensor.fromDoubleList(split[0]);
+        final Tensor validation = Tensor.fromDoubleList(split[1]);
+
+        final WFSTModel model = new WFSTTrainer().train(train, vocabularySize);
+        final int start = (int) train.get(0);
+        final Arc best = model.bestArc(start);
+
+        System.out.println(
+            "States: " + model.machine().stateCount()
+            + ", arcs: " + model.machine().arcCount()
+        );
+        System.out.println("Validation loss: " + model.loss(validation));
+        System.out.println(
+            "Best arc: " + TOKENIZER.decode(List.of(start))
+            + " -> " + TOKENIZER.decode(List.of(best.output()))
+            + " weight " + best.weight()
+        );
+
+        System.out.println("\nGenerated text:");
+        System.out.println(TOKENIZER.decode(model.generate(start, 200)));
+    }
 
     private static String checkpointPath(final String model, final String dataPath) {
         if(dataPath.equals(DEFAULT_DATA)) return "out/" + model + ".ckpt";
