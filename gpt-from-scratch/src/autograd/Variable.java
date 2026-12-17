@@ -197,6 +197,167 @@ public final class Variable {
         });
     }
 
+    public Variable transpose() {
+        final Tensor out = data.transpose();
+        if(!requiresGrad) return new Variable(out, false);
+
+        final Variable source = this;
+        return new Variable(out, true, List.of(source), upstream -> source.accumulate(upstream.transpose()));
+    }
+
+    public Variable sliceColumns(final int start, final int end) {
+        if(data.rank() != 2) throw new IllegalArgumentException("sliceColumns expects a matrix");
+        final int rows = data.dimension(0);
+        final int cols = data.dimension(1);
+        if(start < 0 || end > cols || start >= end) throw new IllegalArgumentException("Bad column slice " + start + ":" + end);
+
+        final int width = end - start;
+        final Tensor out = Tensor.zeros(rows, width);
+        for(int row = 0; row < rows; row++) {
+            for(int column = 0; column < width; column++) out.set(data.get(row, start + column), row, column);
+        }
+        if(!requiresGrad) return new Variable(out, false);
+
+        final Variable source = this;
+        return new Variable(out, true, List.of(source), upstream -> {
+            final Tensor gradient = Tensor.zeros(rows, cols);
+            for(int row = 0; row < rows; row++) {
+                for(int column = 0; column < width; column++) {
+                    gradient.set(upstream.get(row, column), row, start + column);
+                }
+            }
+            source.accumulate(gradient);
+        });
+    }
+
+    public static Variable concatColumns(final List<Variable> parts) {
+        if(parts.isEmpty()) throw new IllegalArgumentException("concatColumns needs a matrix");
+        final int rows = parts.get(0).data().dimension(0);
+        int width = 0;
+        boolean track = false;
+        for(final Variable part : parts) {
+            if(part.data().rank() != 2 || part.data().dimension(0) != rows) {
+                throw new IllegalArgumentException("concatColumns expects matrices with the same row count");
+            }
+            width += part.data().dimension(1);
+            track = track || part.requiresGrad;
+        }
+
+        final Tensor out = Tensor.zeros(rows, width);
+        int offset = 0;
+        for(final Variable part : parts) {
+            final int partWidth = part.data().dimension(1);
+            for(int row = 0; row < rows; row++) {
+                for(int column = 0; column < partWidth; column++) {
+                    out.set(part.data().get(row, column), row, offset + column);
+                }
+            }
+            offset += partWidth;
+        }
+        if(!track) return new Variable(out, false);
+
+        final int totalWidth = width;
+        return new Variable(out, true, parts, upstream -> {
+            int column = 0;
+            for(final Variable part : parts) {
+                final int partWidth = part.data().dimension(1);
+                if(part.requiresGrad) {
+                    final Tensor gradient = Tensor.zeros(rows, partWidth);
+                    for(int row = 0; row < rows; row++) {
+                        for(int index = 0; index < partWidth; index++) {
+                            gradient.set(upstream.get(row, column + index), row, index);
+                        }
+                    }
+                    part.accumulate(gradient);
+                }
+                column += partWidth;
+            }
+            if(column != totalWidth) throw new IllegalStateException("Column concat did not cover the upstream gradient");
+        });
+    }
+
+    /*
+    Each row of a matrix becomes a distribution. A vector is one row.
+    dL/dz_i = p_i * (dL/dp_i - sum_j p_j dL/dp_j).
+    */
+    public Variable softmax() {
+        if(data.rank() == 1) return reshape(1, data.size()).softmax().reshape(data.size());
+        if(data.rank() != 2) throw new IllegalArgumentException("softmax expects a vector or a matrix");
+        return softmaxRows(this);
+    }
+
+    public Variable layerNorm(final Variable gamma, final Variable beta, final double epsilon) {
+        if(data.rank() != 2) throw new IllegalArgumentException("layerNorm expects a matrix");
+        final int rows = data.dimension(0);
+        final int cols = data.dimension(1);
+        if(gamma.data().rank() != 1 || gamma.data().size() != cols || beta.data().rank() != 1 || beta.data().size() != cols) {
+            throw new IllegalArgumentException("gamma and beta must have one entry per column");
+        }
+
+        final double[] normalized = new double[rows * cols];
+        final double[] inverseStd = new double[rows];
+        final Tensor out = Tensor.zeros(rows, cols);
+        for(int row = 0; row < rows; row++) {
+            double mean = 0.0;
+            for(int column = 0; column < cols; column++) mean += data.get(row, column);
+            mean /= cols;
+
+            double variance = 0.0;
+            for(int column = 0; column < cols; column++) {
+                final double centered = data.get(row, column) - mean;
+                variance += centered * centered;
+            }
+            variance /= cols;
+
+            final double inverse = 1.0 / Math.sqrt(variance + epsilon);
+            inverseStd[row] = inverse;
+            for(int column = 0; column < cols; column++) {
+                final double hat = (data.get(row, column) - mean) * inverse;
+                normalized[row * cols + column] = hat;
+                out.set(hat * gamma.data().get(column) + beta.data().get(column), row, column);
+            }
+        }
+
+        final boolean track = requiresGrad || gamma.requiresGrad || beta.requiresGrad;
+        if(!track) return new Variable(out, false);
+
+        final Variable source = this;
+        final List<Variable> parents = new ArrayList<>();
+        if(requiresGrad) parents.add(source);
+        if(gamma.requiresGrad) parents.add(gamma);
+        if(beta.requiresGrad) parents.add(beta);
+
+        return new Variable(out, true, parents, upstream -> {
+            final Tensor inputGradient = Tensor.zeros(rows, cols);
+            final Tensor gammaGradient = Tensor.zeros(cols);
+            final Tensor betaGradient = Tensor.zeros(cols);
+
+            for(int row = 0; row < rows; row++) {
+                final double[] dxhat = new double[cols];
+                double sumDxhat = 0.0;
+                double sumDxhatHat = 0.0;
+                for(int column = 0; column < cols; column++) {
+                    final double hat = normalized[row * cols + column];
+                    dxhat[column] = upstream.get(row, column) * gamma.data().get(column);
+                    sumDxhat += dxhat[column];
+                    sumDxhatHat += dxhat[column] * hat;
+                    gammaGradient.set(gammaGradient.get(column) + upstream.get(row, column) * hat, column);
+                    betaGradient.set(betaGradient.get(column) + upstream.get(row, column), column);
+                }
+
+                for(int column = 0; column < cols; column++) {
+                    final double hat = normalized[row * cols + column];
+                    final double gradient = inverseStd[row] * (dxhat[column] - sumDxhat / cols - hat * sumDxhatHat / cols);
+                    inputGradient.set(gradient, row, column);
+                }
+            }
+
+            if(source.requiresGrad) source.accumulate(inputGradient);
+            if(gamma.requiresGrad) gamma.accumulate(gammaGradient);
+            if(beta.requiresGrad) beta.accumulate(betaGradient);
+        });
+    }
+
     public Variable reshape(final int... newShape) {
         final Tensor out = data.reshape(newShape);
         if (!requiresGrad) return new Variable(out, false);
@@ -412,6 +573,44 @@ public final class Variable {
             throw new IllegalArgumentException("Index " + token + " is outside the vocabulary");
         }
         return token;
+    }
+
+    private static Variable softmaxRows(final Variable rows) {
+        final Tensor scores = rows.data;
+        final int rowCount = scores.dimension(0);
+        final int cols = scores.dimension(1);
+        final Tensor probabilities = Tensor.zeros(rowCount, cols);
+
+        for(int row = 0; row < rowCount; row++) {
+            double max = Double.NEGATIVE_INFINITY;
+            for(int column = 0; column < cols; column++) max = Math.max(max, scores.get(row, column));
+
+            double sum = 0.0;
+            for(int column = 0; column < cols; column++) {
+                final double shifted = Math.exp(scores.get(row, column) - max);
+                probabilities.set(shifted, row, column);
+                sum += shifted;
+            }
+            for(int column = 0; column < cols; column++) {
+                probabilities.set(probabilities.get(row, column) / sum, row, column);
+            }
+        }
+
+        if(!rows.requiresGrad) return new Variable(probabilities, false);
+
+        final Variable source = rows;
+        return new Variable(probabilities, true, List.of(source), upstream -> {
+            final Tensor gradient = Tensor.zeros(rowCount, cols);
+            for(int row = 0; row < rowCount; row++) {
+                double dot = 0.0;
+                for(int column = 0; column < cols; column++) dot += probabilities.get(row, column) * upstream.get(row, column);
+                for(int column = 0; column < cols; column++) {
+                    final double probability = probabilities.get(row, column);
+                    gradient.set(probability * (upstream.get(row, column) - dot), row, column);
+                }
+            }
+            source.accumulate(gradient);
+        });
     }
 
     private static double logitAt(final Tensor scores, final boolean vector, final int row, final int column) {

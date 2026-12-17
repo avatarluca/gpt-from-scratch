@@ -9,6 +9,8 @@ import src.math.Tensor;
 import src.io.Checkpoint;
 import src.model.bigram.BigramModel;
 import src.model.bigram.BigramTrainer;
+import src.model.transformer.GPTModel;
+import src.model.transformer.GPTTrainer;
 import src.model.lstm.LSTMModel;
 import src.model.lstm.LSTMTrainer;
 import src.model.mlp.MLPModel;
@@ -29,7 +31,8 @@ public class Main {
     private static final int RNN = 2;
     private static final int WFST = 3;
     private static final int LSTM = 4;
-    private static final int TYPE = LSTM;
+    private static final int TRANSFORMER = 5;
+    private static final int TYPE = TRANSFORMER;
 
     private static final String DEFAULT_DATA = "data/input_binary_alphabet.txt";
     private static Tokenizer TOKENIZER;
@@ -48,6 +51,7 @@ public class Main {
         else if(TYPE == RNN) rnn(data, 400, dataPath);
         else if(TYPE == WFST) wfst(data);
         else if(TYPE == LSTM) lstm(data, 400, dataPath);
+        else if(TYPE == TRANSFORMER) transformer(data, 250, dataPath);
         else throw new IllegalArgumentException("Unknown TYPE " + TYPE);
     }
 
@@ -231,6 +235,58 @@ public class Main {
 
         final double[] promptValues = new double[sequenceLength];
         for(int i = 0; i < sequenceLength; i++) promptValues[i] = train.get(i);
+        final List<Integer> generatedTokens = model.generate(Tensor.fromArray(promptValues), 200);
+
+        System.out.println("\nGenerated text:");
+        System.out.println(TOKENIZER.decode(generatedTokens));
+    }
+
+    private static void transformer(final Tensor data, final int steps, final String dataPath) throws NotActiveException, IOException {
+        final int vocabularySize = TOKENIZER.getVocabularySize();
+        final int contextSize = 8;
+        final int batchSize = 8;
+        final int embeddingSize = 16;
+        final int heads = 2;
+        final int layers = 2;
+
+        final List<Double>[] split = data.split(0.9);
+        final Tensor train = Tensor.fromDoubleList(split[0]);
+        final Tensor validation = Tensor.fromDoubleList(split[1]);
+
+        final BatchLoader trainLoader = new BatchLoader(train);
+        final BatchLoader validationLoader = new BatchLoader(validation);
+        final GPTModel model = new GPTModel(vocabularySize, contextSize, embeddingSize, heads, layers);
+        final String checkpoint = checkpointPath("transformer", dataPath);
+
+        if(Checkpoint.exists(checkpoint)) {
+            model.load(checkpoint);
+            System.out.println("Loaded checkpoint " + checkpoint);
+        } else {
+            final GPTTrainer trainer = new GPTTrainer(model, 0.1);
+
+            for(int step = 0; step < steps; step++) {
+                final Tensor[] batch = trainLoader.sampleSequences(contextSize, batchSize);
+                final double trainLoss = trainer.trainBatch(batch[0], batch[1]);
+
+                if(step % 50 == 0) {
+                    final double validationLoss = trainer.evaluateLoss(
+                        validationLoader, contextSize, 4, batchSize
+                    );
+
+                    System.out.println(
+                        "Step " + step
+                        + ", Train Loss: " + trainLoss
+                        + ", Validation Loss: " + validationLoss
+                    );
+                }
+            }
+
+            model.save(checkpoint);
+            System.out.println("Saved checkpoint " + checkpoint);
+        }
+
+        final double[] promptValues = new double[contextSize];
+        for(int i = 0; i < contextSize; i++) promptValues[i] = train.get(i);
         final List<Integer> generatedTokens = model.generate(Tensor.fromArray(promptValues), 200);
 
         System.out.println("\nGenerated text:");
