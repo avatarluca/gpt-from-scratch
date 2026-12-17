@@ -65,7 +65,7 @@ public final class WFST {
         for(int i = 0; i < outgoing.size(); i++) {
             final Arc arc = outgoing.get(i);
             if(arc.to() != to || arc.input() != input || arc.output() != output) continue;
-            // Two derivations of the same arc. ⊕ keeps one weight. In the tropical semiring that is the min.
+            // 2 derivations of the same arc
             outgoing.set(i, new Arc(to, input, output, semiring.plus(arc.weight(), weight)));
             return;
         }
@@ -89,15 +89,12 @@ public final class WFST {
     }
 
     /*
-    (f ∘ g)(x, z) = min over y of f(x, y) + g(y, z).
-    f is this machine. Its output label has to equal g's input label.
+    (f ∘ g)(x, z) = min over y of f(x, y) + g(y, z)
     */
     public WFST compose(final WFST other) {
         if(start < 0 || other.start < 0) throw new IllegalStateException("Both machines need a start state");
-        if(other.semiring.getClass() != semiring.getClass()) {
-            throw new IllegalArgumentException("Composition needs the same semiring on both machines");
-        }
-
+        if(other.semiring.getClass() != semiring.getClass()) throw new IllegalArgumentException("Composition needs the same semiring on both machines");
+        
         final WFST result = new WFST(semiring);
         final Map<Long, Integer> pairState = new HashMap<>();
         final ArrayDeque<int[]> pending = new ArrayDeque<>();
