@@ -1,6 +1,6 @@
 # Implementing GPT from scratch
 
-My own self written reference book regarding the mathematical and algorithmic background of an LLM and certain NLP/DL concepts.
+Self written reference book regarding the mathematical and algorithmic background of an LLM and certain NLP/DL concepts.
 
 ## Command examples
 
