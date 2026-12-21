@@ -4,8 +4,8 @@ My own self written reference book regarding the mathematical and algorithmic ba
 
 ## Command examples
 
-### Phase 1
-Trains with swiss german input example and stores the weights in ```out/[MODEL]-[FILE_NAME].cpkt```. Doing this twice (in a row) doesn't train the model again (it just loads it from checkpt).
+### GPT from scratch
+Trains with swiss german input example and stores the weights in ```out/[MODEL]-[FILE_NAME].cpkt```. 
 ```bash
 java -cp out src.Main data/input.txt
 ```
