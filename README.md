@@ -14,12 +14,12 @@ java -cp out src.Main data/input.txt
 
 - [x] Phase 1: GPT from scratch for CPU
 - [ ] Phase 2: Rebuild GPT with PyTorch for GPU
-> Reimplement GPT using PyTorch (tensors, autograd, nn.Module, optimizers)
+> Reimplement GPT using PyTorch
 - [ ] Phase 3: Deepen transformer details
 > Understand and implement LayerNorm, RMSNorm, Pre-Norm/Post-Norm, RoPE, SwiGLU, KV Cache, and train embeddings, Vector Jacobian Products
 - [ ] Phase 4: Training
 > Understand AdamW, learning rate scheduling, weight decay, gradient clipping and initialization
-- [ ] Phase 5: Further
+- [ ] Phase 5: Advanced
 > Modern approaches especially creation of a CPU in an LLM ([Paper](https://arxiv.org/pdf/2611.26450)) and extend Phase 1 and 2 with things like watermarking.
 > Extend embedding with contrastive learning.
 > Extend Phase 1 with a BERT (masked language modeling) strat.
