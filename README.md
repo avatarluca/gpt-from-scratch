@@ -16,7 +16,7 @@ java -cp out src.Main data/input.txt
 - [ ] Phase 2: Rebuild GPT with PyTorch for GPU
 > Reimplement GPT using PyTorch
 - [ ] Phase 3: Deepen transformer details
-> Understand and implement LayerNorm, RMSNorm, Pre-Norm/Post-Norm, RoPE, SwiGLU, KV Cache, and train embeddings, Vector Jacobian Products, RL layer
+> Understand and implement LayerNorm, RMSNorm, Pre-Norm/Post-Norm, RoPE, SwiGLU, KV Cache, and train embeddings, Vector Jacobian Products, RL layer, PCFG as LM
 - [ ] Phase 4: Training
 > Understand AdamW, learning rate scheduling, weight decay, gradient clipping and initialization
 - [ ] Phase 5: Advanced
